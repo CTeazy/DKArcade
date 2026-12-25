@@ -16,5 +16,5 @@ class DKARCADE_API ADKGameMode : public AGameModeBase
 
 public:
 	ADKGameMode();
-	
+
 };

@@ -2,6 +2,7 @@
 
 
 #include "DKCharacter.h"
+#include "GameFramework/Controller.h"
 
 // Sets default values
 ADKCharacter::ADKCharacter()
@@ -16,6 +17,14 @@ void ADKCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	
+}
+
+// Called when a controller possesses this character
+void ADKCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+
+	UE_LOG(LogTemp, Log, TEXT("DKCharacter possessed by: %s"), *GetNameSafe(NewController));
 }
 
 // Called to bind functionality to input

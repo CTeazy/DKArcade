@@ -11,4 +11,4 @@ ADKGameMode::ADKGameMode()
 	DefaultPawnClass = ADKCharacter::StaticClass();
 
 	PlayerControllerClass = ADKPlayerController::StaticClass();
-};
+}
