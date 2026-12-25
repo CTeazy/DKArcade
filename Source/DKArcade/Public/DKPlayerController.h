@@ -13,5 +13,11 @@ UCLASS()
 class DKARCADE_API ADKPlayerController : public APlayerController
 {
 	GENERATED_BODY()
+
+public:
+	ADKPlayerController();
+
+protected:
+	virtual void BeginPlay() override;
 	
 };
