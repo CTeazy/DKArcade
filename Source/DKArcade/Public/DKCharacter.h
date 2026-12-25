@@ -6,6 +6,10 @@
 #include "GameFramework/Character.h"
 #include "DKCharacter.generated.h"
 
+class UInputMappingContext;
+class UInputAction;
+struct FInputActionValue;
+
 
 UCLASS()
 class DKARCADE_API ADKCharacter : public ACharacter
@@ -21,6 +25,21 @@ protected:
 	virtual void BeginPlay() override;
 
 	virtual void PossessedBy(AController* NewController) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputMappingContext> PlayerMappingContext;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> MoveAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> ClimbAction;
+
+	void Move(const FInputActionValue& Value);
+	void Climb(const FInputActionValue& Value);
 
 public:	
 	
