@@ -3,6 +3,7 @@
 
 #include "DKLadder.h"
 #include "DKCharacter.h"
+#include "DKLadder.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -58,6 +59,8 @@ void ADKLadder::OnClimbVolumeBeginOverlap(UPrimitiveComponent* OverlappedCompone
 	if (Character && OtherComp == Character->GetCapsuleComponent())
 	{
 		UE_LOG(LogTemp, Log, TEXT("Character entered ladder: %s"), *GetName());
+
+		Character->SetAvailableLadder(this);
 	}
 }
 
@@ -68,5 +71,7 @@ void ADKLadder::OnClimbVolumeEndOverlap(UPrimitiveComponent* OverlappedComponent
 	if (Character && OtherComp == Character->GetCapsuleComponent())
 	{
 		UE_LOG(LogTemp, Log, TEXT("Character exited ladder: %s"), *GetName());
+
+		Character->ClearAvailableLadder(this);
 	}
 }

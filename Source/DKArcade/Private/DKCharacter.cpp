@@ -2,6 +2,7 @@
 
 
 #include "DKCharacter.h"
+#include "DKLadder.h"
 #include "GameFramework/Controller.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -89,6 +90,10 @@ void ADKCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 	if (ClimbAction)
 	{
 		EnhancedInput->BindAction(ClimbAction, ETriggerEvent::Triggered, this, &ADKCharacter::Climb);
+
+		EnhancedInput->BindAction(ClimbAction, ETriggerEvent::Completed, this, &ADKCharacter::StopClimbMovement);
+
+		EnhancedInput->BindAction(ClimbAction, ETriggerEvent::Canceled, this, &ADKCharacter::StopClimbMovement);
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("Input binding setup completed."));
@@ -97,6 +102,11 @@ void ADKCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 
 void ADKCharacter::Move(const FInputActionValue& Value)
 {
+	if (bIsClimbing)
+	{
+		return;
+	}
+
 	const float MovementValue = Value.Get<float>();
 
 	AddMovementInput(FVector(0.0f, 1.0f, 0.0f), MovementValue);
@@ -106,6 +116,88 @@ void ADKCharacter::Climb(const FInputActionValue& Value)
 {
 	const float ClimbValue = Value.Get<float>();
 
-	UE_LOG(LogTemp, Log, TEXT("Climb input: %.1f"), ClimbValue);
+	UE_LOG(LogTemp, Warning, TEXT("Climb input: %.1f | Ladder valid: %s | IsClimbing: %s"), ClimbValue, IsValid(AvailableLadder.Get()) ? TEXT("YES") : TEXT("NO"), bIsClimbing ? TEXT("YES") : TEXT("NO"));
+
+	if (!IsValid(AvailableLadder.Get()))
+	{
+		StopClimbing();
+		return;
+	}
+
+	if (FMath::IsNearlyZero(ClimbValue))
+	{
+		StopClimbMovement();
+		return;
+	}
+
+	if (!bIsClimbing)
+	{
+		StartClimbing();
+	}
+
+	if (bIsClimbing)
+	{
+		AddMovementInput(FVector::UpVector, ClimbValue);
+	}
 }
 
+void ADKCharacter::SetAvailableLadder(ADKLadder* Ladder)
+{
+	if (IsValid(Ladder))
+	{
+		AvailableLadder = Ladder;
+
+		UE_LOG(LogTemp, Log, TEXT("Available ladder registered: %s"), *GetNameSafe(AvailableLadder.Get()));
+	}
+}
+
+void ADKCharacter::ClearAvailableLadder(ADKLadder* Ladder)
+{
+	if (AvailableLadder.Get() == Ladder)
+	{
+		AvailableLadder = nullptr;
+
+		StopClimbing();
+
+		UE_LOG(LogTemp, Log, TEXT("Available ladder cleared"));
+	}
+}
+
+void ADKCharacter::StartClimbing()
+{
+	if (bIsClimbing || !IsValid(AvailableLadder.Get()))
+	{
+		return;
+	}
+
+	bIsClimbing = true;
+
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+	GetCharacterMovement()->MaxFlySpeed = 150.0f;
+
+	UE_LOG(LogTemp, Log, TEXT("Climbing started."));
+}
+
+void ADKCharacter::StopClimbing()
+{
+	if (!bIsClimbing)
+	{
+		return;
+	}
+
+	bIsClimbing = false;
+
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+
+	UE_LOG(LogTemp, Log, TEXT("Climbing ended."));
+}
+
+void ADKCharacter::StopClimbMovement()
+{
+	if (bIsClimbing)
+	{
+		GetCharacterMovement()->StopMovementImmediately();
+	}
+}

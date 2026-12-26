@@ -6,6 +6,7 @@
 #include "GameFramework/Character.h"
 #include "DKCharacter.generated.h"
 
+class ADKLadder;
 class UInputMappingContext;
 class UInputAction;
 struct FInputActionValue;
@@ -37,13 +38,28 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> ClimbAction;
+	
+	// Tracks the ladder currently available for climbing
+	UPROPERTY()
+	TObjectPtr<ADKLadder> AvailableLadder = nullptr;
+
+	// Tracks whether the character is actively climbing
+	UPROPERTY(Transient)
+	bool bIsClimbing = false;
 
 	void Move(const FInputActionValue& Value);
 	void Climb(const FInputActionValue& Value);
+	void StartClimbing();
+	void StopClimbing();
+	void StopClimbMovement();
 
 public:	
 	
 	// Called to bind functionality to input
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+
+	void SetAvailableLadder(ADKLadder* Ladder);
+
+	void ClearAvailableLadder(ADKLadder* Ladder);
 
 };
