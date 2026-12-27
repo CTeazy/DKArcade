@@ -75,3 +75,8 @@ void ADKLadder::OnClimbVolumeEndOverlap(UPrimitiveComponent* OverlappedComponent
 		Character->ClearAvailableLadder(this);
 	}
 }
+
+AActor* ADKLadder::GetUpperPlatform() const
+{
+	return UpperPlatform.Get();
+}

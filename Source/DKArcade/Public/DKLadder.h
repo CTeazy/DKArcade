@@ -20,6 +20,8 @@ public:
 	// Sets default values for this actor's properties
 	ADKLadder();
 
+	AActor* GetUpperPlatform() const;
+
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
@@ -32,6 +34,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Ladder|Components")
 	TObjectPtr<UBoxComponent> ClimbVolume;
+
+	// The platform this ladder connects to at its upper end.
+	UPROPERTY(EditInstanceOnly, Category = "Ladder|Transition")
+	TObjectPtr<AActor> UpperPlatform = nullptr;
 
 	UFUNCTION()
 	void OnClimbVolumeBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);

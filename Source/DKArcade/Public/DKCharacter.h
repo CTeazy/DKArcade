@@ -46,12 +46,24 @@ protected:
 	// Tracks whether the character is actively climbing
 	UPROPERTY(Transient)
 	bool bIsClimbing = false;
+	
+	//Tracks the platform temporarily ignored during climbing.
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> IgnoredClimbPlatform = nullptr;
 
 	void Move(const FInputActionValue& Value);
 	void Climb(const FInputActionValue& Value);
 	void StartClimbing();
 	void StopClimbing();
 	void StopClimbMovement();
+	void IgnoreClimbPlatform();
+	void RestoreClimbPlatform();
+	bool HasClearedUpperPlatform() const;
+	bool IsBelowClimbPlatform() const;
+	bool CanStartAscending() const;
+
+	UFUNCTION()
+	void OnClimbMovementUpdated(float DeltaSeconds, FVector OldLocation, FVector OldVelocity);
 
 public:	
 	

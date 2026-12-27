@@ -12,6 +12,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/LocalPlayer.h"
+#include "Components/CapsuleComponent.h"
 
 // Sets default values
 ADKCharacter::ADKCharacter()
@@ -29,6 +30,7 @@ void ADKCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	
+	OnCharacterMovementUpdated.AddDynamic(this, &ADKCharacter::OnClimbMovementUpdated);
 	
 }
 
@@ -116,9 +118,7 @@ void ADKCharacter::Climb(const FInputActionValue& Value)
 {
 	const float ClimbValue = Value.Get<float>();
 
-	UE_LOG(LogTemp, Warning, TEXT("Climb input: %.1f | Ladder valid: %s | IsClimbing: %s"), ClimbValue, IsValid(AvailableLadder.Get()) ? TEXT("YES") : TEXT("NO"), bIsClimbing ? TEXT("YES") : TEXT("NO"));
-
-	if (!IsValid(AvailableLadder.Get()))
+	if (!IsValid(AvailableLadder.Get()) && !(bIsClimbing && IsValid (IgnoredClimbPlatform.Get())))
 	{
 		StopClimbing();
 		return;
@@ -132,11 +132,21 @@ void ADKCharacter::Climb(const FInputActionValue& Value)
 
 	if (!bIsClimbing)
 	{
+		if (ClimbValue > 0.0f && !CanStartAscending())
+		{
+			return;
+		}
+
 		StartClimbing();
 	}
 
 	if (bIsClimbing)
 	{
+		if (ClimbValue > 0.0f && !IsValid(IgnoredClimbPlatform.Get()))
+		{
+			IgnoreClimbPlatform();
+		}
+
 		AddMovementInput(FVector::UpVector, ClimbValue);
 	}
 }
@@ -156,9 +166,12 @@ void ADKCharacter::ClearAvailableLadder(ADKLadder* Ladder)
 	if (AvailableLadder.Get() == Ladder)
 	{
 		AvailableLadder = nullptr;
-
-		StopClimbing();
-
+		
+		if (!IsValid(IgnoredClimbPlatform.Get()))
+		{
+			StopClimbing();
+		}
+		
 		UE_LOG(LogTemp, Log, TEXT("Available ladder cleared"));
 	}
 }
@@ -200,4 +213,142 @@ void ADKCharacter::StopClimbMovement()
 	{
 		GetCharacterMovement()->StopMovementImmediately();
 	}
+}
+
+void ADKCharacter::IgnoreClimbPlatform()
+{
+	if (!IsValid(AvailableLadder.Get()))
+	{
+		return;
+	}
+
+	AActor* Platform = AvailableLadder->GetUpperPlatform();
+
+	if (!IsValid(Platform))
+	{
+		return;
+	}
+
+	if (IsValid(IgnoredClimbPlatform.Get()))
+	{
+		return;
+	}
+
+	IgnoredClimbPlatform = Platform;
+
+	GetCapsuleComponent()->IgnoreActorWhenMoving(IgnoredClimbPlatform.Get(), true);
+	
+	UE_LOG(LogTemp, Log, TEXT("Climb platform ignored: %s"), *GetNameSafe(IgnoredClimbPlatform.Get()));
+}
+
+void ADKCharacter::RestoreClimbPlatform()
+{
+	if (IsValid(IgnoredClimbPlatform.Get()))
+	{
+		GetCapsuleComponent()->IgnoreActorWhenMoving(IgnoredClimbPlatform.Get(), false);
+
+		UE_LOG(LogTemp, Log, TEXT("Climb platform restored: %s"), *GetNameSafe(IgnoredClimbPlatform.Get()));
+	}
+
+	IgnoredClimbPlatform = nullptr;
+}
+
+bool ADKCharacter::HasClearedUpperPlatform() const
+{
+	if (!IsValid(IgnoredClimbPlatform.Get()))
+	{
+		return false;
+	}
+
+	FVector PlatformOrigin;
+	FVector PlatformExtent;
+
+	IgnoredClimbPlatform->GetActorBounds(true, PlatformOrigin, PlatformExtent);
+
+	const float PlatformTopZ = PlatformOrigin.Z + PlatformExtent.Z;
+
+	const float CapsuleBottomZ = GetCapsuleComponent()->GetComponentLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+
+	constexpr float ClearanceMargin = 2.0f;
+
+	return CapsuleBottomZ >= PlatformTopZ + ClearanceMargin;
+}
+
+void ADKCharacter::OnClimbMovementUpdated(float DeltaSeconds, FVector OldLocation, FVector OldVelocity)
+{
+	if (!bIsClimbing)
+	{
+		return;
+	}
+
+	if (HasClearedUpperPlatform())
+	{
+		RestoreClimbPlatform();
+		StopClimbing();
+
+		UE_LOG(LogTemp, Log, TEXT("Upper platform transition completed."));
+
+		return;
+	}
+
+	const bool bMovingDownward = GetActorLocation().Z < OldLocation.Z;
+
+	if (bMovingDownward && IsBelowClimbPlatform())
+	{
+		RestoreClimbPlatform();
+
+		if (!IsValid(AvailableLadder.Get()))
+		{
+			StopClimbing();
+		}
+	}
+}
+
+bool ADKCharacter::IsBelowClimbPlatform() const
+{
+	if (!IsValid(IgnoredClimbPlatform.Get()))
+	{
+		return false;
+	}
+
+	FVector PlatformOrigin;
+	FVector PlatformExtent;
+
+	IgnoredClimbPlatform->GetActorBounds(true, PlatformOrigin, PlatformExtent);
+
+	const float PlatformBottomZ = PlatformOrigin.Z - PlatformExtent.Z;
+
+	const float CapsuleTopZ = GetCapsuleComponent()->GetComponentLocation().Z + GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+
+	constexpr float ClearanceMargin = 2.0f;
+
+	return CapsuleTopZ <= PlatformBottomZ - ClearanceMargin;
+}
+
+bool ADKCharacter::CanStartAscending() const
+{
+	if (!IsValid(AvailableLadder.Get()))
+	{
+		return false;
+	}
+
+	AActor* Platform = AvailableLadder->GetUpperPlatform();
+
+	if (!IsValid(Platform))
+	{
+		return true;
+	}
+
+	FVector PlatformOrigin;
+	FVector PlatformExtent;
+
+	Platform->GetActorBounds(true, PlatformOrigin, PlatformExtent);
+
+	const float PlatformTopZ = PlatformOrigin.Z + PlatformExtent.Z;
+
+	const float CapsuleBottomZ = GetCapsuleComponent()->GetComponentLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+
+	constexpr float SurfaceTolerance = 2.0f;
+
+	return CapsuleBottomZ < PlatformTopZ - SurfaceTolerance;
 }
